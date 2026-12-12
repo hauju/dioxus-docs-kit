@@ -11,6 +11,9 @@ Add to your `Cargo.toml`:
 ```toml
 [dependencies]
 dioxus-docs-kit = "0.11"
+
+[build-dependencies]
+oxidt-docs-kit-build = "0.11"
 ```
 
 ### 1. Parse your content in `build.rs`
@@ -43,63 +46,34 @@ static DOCS: LazyLock<DocsRegistry> = LazyLock::new(|| {
 
 ### 3. Wire Into Your Router
 
-Create a thin layout wrapper that provides the `DocsContext` and registry to the library components. The `use_docs_providers` hook bundles all the context setup into one call:
+Add a `/docs/:..slug` route to your Dioxus router and link `DOCS_KIT_CSS` in the app.
 
 ```rust
 use dioxus::prelude::*;
-use dioxus_docs_kit::{DocsLayout, use_docs_context, use_docs_providers};
+use dioxus_docs_kit::DocsSite;
 
 #[component]
-fn MyDocsLayout() -> Element {
-    let nav = use_navigator();
-    let route = use_route::<Route>();
-
-    // A plain String — extract the slug from your route, e.g. slug.join("/").
-    let current_path = /* ... */;
-
-    // `use_docs_context` rewraps the path reactively for you. Building the
-    // signal yourself with a plain `use_memo(move || ...)` captures the first
-    // route and never updates — the sidebar highlight would freeze.
-    let docs_ctx = use_docs_context(
-        current_path,
-        "/docs",
-        Callback::new(move |path: String| {
-            nav.push(/* build route from path */);
-        }),
-    )
-    .with_site_url("https://your-site.com"); // optional: canonical/OG URLs
-
-    let providers = use_docs_providers(&DOCS, docs_ctx);
-    // providers.search_open / providers.drawer_open are available for
-    // wiring a custom header.
-
+fn DocsPage(slug: Vec<String>) -> Element {
     rsx! {
-        DocsLayout {
-            Outlet::<Route> {}
-        }
+        DocsSite { registry: &*DOCS, path: slug.join("/"), base_path: "/docs" }
     }
 }
 ```
 
-### 4. Add Routes
+An empty slug shows the default page. Set `edit_url` to a repository edit
+directory to link each article to its MDX source. See the [DocsSite guide](https://github.com/hauju/dioxus-docs-kit/blob/main/docs/guides/site.mdx)
+for version switching, lazy bundles and custom components.
 
-```rust
-#[derive(Routable, Clone, PartialEq)]
-enum Route {
-    #[layout(MyDocsLayout)]
-        #[route("/docs")]
-        DocsIndex {},
-        #[route("/docs/:..slug")]
-        DocsPage { slug: Vec<String> },
-}
-```
-
-That's it. The library handles sidebar rendering, search, page content, previous/next navigation, and mobile responsiveness.
+For custom layouts, call `use_docs_context` with a plain path string, then
+`use_docs_providers` before rendering `DocsLayout` and `DocsPageContent`.
+See the [integration guide](https://github.com/hauju/dioxus-docs-kit/blob/main/docs/guides/integration.mdx).
 
 ## Components
 
 | Component | Description |
 |-----------|-------------|
+| `DocsSite` | Complete docs route with providers and layout |
+| `DocsVersionSwitcher` | Release selector for custom headers |
 | `DocsLayout` | Full page layout with sidebar, content area, and table of contents |
 | `DocsSidebar` | Navigation sidebar built from `_nav.json` |
 | `DocsPageContent` | Renders MDX docs or OpenAPI endpoint pages |

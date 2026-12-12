@@ -131,6 +131,7 @@ pub fn DocsLayout(
     let registry = use_context::<&'static DocsRegistry>();
     let ctx = use_context::<DocsContext>();
     let nav = &registry.nav;
+    let versions = try_use_context::<&'static [super::DocsVersion]>().unwrap_or_default();
 
     // Check if consumer already provided context (lookups, not hooks)
     let parent_search: Option<SearchOpen> = try_use_context();
@@ -216,6 +217,9 @@ pub fn DocsLayout(
                                 }
                             }
                             div { class: "flex-none gap-1",
+                                if !versions.is_empty() {
+                                    super::DocsVersionSwitcher { versions }
+                                }
                                 SearchButton { search_open }
                                 ThemeToggle {}
                             }

@@ -54,6 +54,8 @@
 pub mod blog;
 pub mod components;
 pub mod hooks;
+mod lazy;
+pub use lazy::LazyDocs;
 #[cfg(feature = "server")]
 pub mod server;
 pub mod skills;
@@ -131,6 +133,8 @@ pub struct DocsContext {
     /// or API. Emitted regardless of [`auto_meta`](Self::auto_meta), like
     /// [`llms_txt`](Self::llms_txt).
     pub help_url: Option<String>,
+    /// Repository edit URL up to the docs directory, excluding the page path.
+    pub edit_url: Option<String>,
 }
 
 impl DocsContext {
@@ -155,7 +159,15 @@ impl DocsContext {
             markdown_alternate: false,
             llms_txt: false,
             help_url: None,
+            edit_url: None,
         }
+    }
+
+    /// Add an edit link to each MDX article, e.g.
+    /// `https://github.com/owner/project/edit/main/docs`.
+    pub fn with_edit_url(mut self, edit_url: impl Into<String>) -> Self {
+        self.edit_url = Some(edit_url.into());
+        self
     }
 
     /// Set the public site origin (e.g. `"https://example.com"`).
@@ -349,8 +361,9 @@ pub use registry::{ApiEndpointEntry, NavConfig, NavGroup, SearchEntry};
 
 pub use components::{
     ActiveTab, CopyPageButton, CurrentTheme, DocsLayout, DocsPageContent, DocsPageMeta,
-    DocsPageNav, DocsSidebar, DocsVariant, DrawerOpen, LayoutOffsets, MobileDrawer, SearchButton,
-    SearchModal, SearchOpen, ThemeToggle, use_theme_provider,
+    DocsPageNav, DocsSidebar, DocsSite, DocsVariant, DocsVersion, DocsVersionSwitcher, DrawerOpen,
+    LayoutOffsets, MobileDrawer, SearchButton, SearchModal, SearchOpen, ThemeToggle,
+    use_theme_provider,
 };
 
 pub use hooks::{DocsProviders, use_docs_context, use_docs_providers};
@@ -360,7 +373,7 @@ pub use webmcp::DocsWebMcp;
 
 pub use dioxus_mdx::{
     ApiOperation, ApiTag, CodeBlockNode, DocCodeBlock, DocContent, DocTableOfContents,
-    EndpointPage, HttpMethod, OpenApiSpec, ParsedDoc, extract_headers,
+    EndpointPage, HttpMethod, MdxComponents, OpenApiSpec, ParsedDoc, extract_headers,
 };
 
 /// The vendored Lucide icons the shell renders, re-exported so consumers can

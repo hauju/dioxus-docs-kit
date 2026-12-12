@@ -22,49 +22,61 @@ pub fn MobileDrawer(mut open: Signal<bool>) -> Element {
     }
 }
 
-/// Backdrop plus slide-in panel shared by the docs and skills drawers.
+/// Backdrop plus slide-in panel shared by docs, blog and skills.
 #[component]
 pub(crate) fn DrawerPanel(mut open: Signal<bool>, title: String, children: Element) -> Element {
-    let is_open = open();
+    // A native dialog makes closed drawer links unfocusable and restores
+    // focus to the opener on close. A desktop resize must release the modal.
+    use_effect(move || {
+        let show = open();
+        let _ = document::eval(&format!(
+            r#"
+            const drawer = document.getElementById('dk-mobile-nav');
+            if (!drawer) return;
+            if ({show} && !drawer.open) {{
+                const desktop = matchMedia('(min-width: 64rem)');
+                const close = () => drawer.querySelector('button').click();
+                drawer.showModal();
+                desktop.addEventListener('change', close);
+                drawer.addEventListener('close', () => desktop.removeEventListener('change', close), {{once: true}});
+                if (desktop.matches) close();
+            }} else if (!{show} && drawer.open) drawer.close();
+        "#
+        ));
+    });
 
-    let backdrop_class = if is_open {
-        "fixed inset-0 z-[60] bg-black/50 lg:hidden transition-opacity duration-300 opacity-100"
-    } else {
-        "fixed inset-0 z-[60] bg-black/50 lg:hidden transition-opacity duration-300 opacity-0 pointer-events-none"
-    };
-
-    let panel_class = if is_open {
-        "dk-drawer fixed left-0 top-0 bottom-0 z-[70] w-72 bg-base-200 lg:hidden transition-transform duration-300 translate-x-0 shadow-2xl"
-    } else {
-        "dk-drawer fixed left-0 top-0 bottom-0 z-[70] w-72 bg-base-200 lg:hidden transition-transform duration-300 -translate-x-full shadow-2xl"
-    };
+    use_drop(|| {
+        let _ = document::eval("document.getElementById('dk-mobile-nav')?.close();");
+    });
 
     rsx! {
-        // Backdrop
-        div {
-            class: "{backdrop_class}",
+        dialog {
+            id: "dk-mobile-nav",
+            class: "dk-drawer fixed inset-0 m-0 p-0 border-0 w-72 h-dvh max-h-none bg-base-200 text-base-content shadow-2xl backdrop:bg-black/50",
+            aria_label: title.clone(),
+            oncancel: move |event| {
+                event.prevent_default();
+                open.set(false);
+            },
             onclick: move |_| open.set(false),
-        }
-
-        // Drawer panel
-        div {
-            class: "{panel_class}",
-            onclick: move |e| e.stop_propagation(),
-
-            // Header
-            div { class: "flex items-center justify-between px-4 py-3 border-b border-base-300",
-                span { class: "font-semibold text-sm", "{title}" }
-                button {
-                    class: "btn btn-ghost btn-xs btn-square",
-                    "aria-label": "Close navigation",
-                    onclick: move |_| open.set(false),
-                    Icon { class: "size-4", icon: LdX }
+            div {
+                class: "h-full",
+                onclick: move |event| event.stop_propagation(),
+                // Header
+                div { class: "flex items-center justify-between px-4 py-3 border-b border-base-300",
+                    span { class: "font-semibold text-sm", "{title}" }
+                    button {
+                        class: "btn btn-ghost btn-xs btn-square",
+                        "aria-label": "Close navigation",
+                        onclick: move |_| open.set(false),
+                        Icon { class: "size-4", icon: LdX }
+                    }
                 }
-            }
 
-            // Sidebar content
-            div { class: "overflow-y-auto h-[calc(100%-3.5rem)] p-6",
-                {children}
+                // Sidebar content
+                div { class: "overflow-y-auto h-[calc(100%-3.5rem)] p-6",
+                    {children}
+                }
             }
         }
     }

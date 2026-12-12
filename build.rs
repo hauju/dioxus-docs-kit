@@ -1,6 +1,14 @@
 fn main() {
     use oxidt_docs_kit_build::{BlogBuild, DocsBuild, SkillsBuild, ValidationMode};
 
+    // Plain Cargo builds can use the kit's bundled CSS before the example's
+    // Tailwind toolchain is installed. Recheck when dx/just generates it.
+    println!("cargo:rerun-if-changed=assets");
+    println!("cargo:rustc-check-cfg=cfg(example_css)");
+    if std::path::Path::new("assets/tailwind.css").is_file() {
+        println!("cargo:rustc-cfg=example_css");
+    }
+
     DocsBuild::new("docs/_nav.json")
         .with_openapi("api-reference", "docs/api-reference/petstore.yaml")
         .with_validation(ValidationMode::Strict)

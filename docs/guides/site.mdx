@@ -1,0 +1,128 @@
+---
+title: Configuring DocsSite
+sidebarTitle: DocsSite
+description: Add release navigation, edit links, on-demand bundles and Dioxus components.
+---
+
+## A complete docs route
+
+Inside a Dioxus router, mount `DocsSite` at `/docs/:..slug`. Link
+`DOCS_KIT_CSS` once in your app. An empty path renders the default page.
+
+```rust
+#[component]
+fn DocsPage(slug: Vec<String>) -> Element {
+    rsx! {
+        DocsSite {
+            registry: &*DOCS,
+            path: slug.join("/"),
+            base_path: "/docs",
+            site_url: "https://example.com",
+            edit_url: "https://github.com/owner/project/edit/main/docs",
+        }
+    }
+}
+```
+
+The edit link appends the content path and `.mdx` to the directory URL.
+For a custom layout, set `with_edit_url` on your docs context.
+Endpoint pages have no MDX file, so they omit this link.
+
+## Versioned documentation
+
+Generate a separate bundle for each release. In `build.rs`, rename each output
+before the next build writes to the same file.
+
+```rust
+let out = std::path::PathBuf::from(std::env::var_os("OUT_DIR").unwrap());
+for version in ["v1", "v2"] {
+    oxidt_docs_kit_build::DocsBuild::new(format!("docs/{version}/_nav.json")).generate();
+    std::fs::rename(out.join("docs_bundle.json"), out.join(format!("{version}.json"))).unwrap();
+}
+```
+
+Mount both releases under `/docs/:version/:..slug`. Match the URL to a release
+and return your app's 404 for an unknown version. Each release has its own search
+index, sidebar and default page.
+
+```rust
+use dioxus_docs_kit::{DocsConfig, DocsRegistry, DocsSite, DocsVersion};
+use std::sync::LazyLock;
+
+static V1: LazyLock<DocsRegistry> = LazyLock::new(||
+    DocsConfig::new(include_str!(concat!(env!("OUT_DIR"), "/v1.json"))).build());
+static V2: LazyLock<DocsRegistry> = LazyLock::new(||
+    DocsConfig::new(include_str!(concat!(env!("OUT_DIR"), "/v2.json"))).build());
+static RELEASES: &[DocsVersion] = &[
+    DocsVersion { label: "2.0", base_path: "/docs/v2", registry: &V2 },
+    DocsVersion { label: "1.0", base_path: "/docs/v1", registry: &V1 },
+];
+
+#[component]
+fn VersionPage(version: String, slug: Vec<String>) -> Element {
+    let base = format!("/docs/{version}");
+    let Some(release) = RELEASES.iter().find(|r| r.base_path == base) else {
+        return rsx! { "Unknown version" };
+    };
+    rsx! {
+        DocsSite {
+            registry: &**release.registry, path: slug.join("/"),
+            base_path: base, versions: RELEASES,
+        }
+    }
+}
+```
+
+Switching versions keeps the current page when available and opens the destination's
+default page otherwise. Custom headers can mount `DocsVersionSwitcher { versions: RELEASES }`.
+
+## On-demand browser bundles
+
+For an infrequently used archive, publish the generated JSON as a trusted
+same-origin static file. Use a new URL when the archive changes. Only the first
+visit downloads and parses that release. The registry and source stay in memory
+for the lifetime of the app. Keep embedded registries for server-rendered pages.
+
+```rust
+use dioxus_docs_kit::{DocsSite, LazyDocs};
+
+static ARCHIVE: LazyDocs = LazyDocs::new("/assets/archive-v1.json");
+
+#[component]
+fn Archive(slug: Vec<String>) -> Element {
+    let mut archive = use_resource(|| ARCHIVE.load());
+    match &*archive.read() {
+        Some(Ok(registry)) => rsx! {
+            DocsSite { registry: *registry, path: slug.join("/"), base_path: "/archive" }
+        },
+        Some(Err(message)) => rsx! {
+            p { "{message}" }
+            button { onclick: move |_| archive.restart(), "Retry" }
+        },
+        None => rsx! { "Loading documentation…" },
+    }
+}
+```
+
+## Custom components
+
+Register a resolver above your docs layout. A fence with the language
+`component` and name `Counter` passes its body to the resolver as text.
+Return a component from the resolver and call hooks inside that component.
+Unrecognized names fall back to a code block.
+
+```rust
+use_context_provider(|| dioxus_docs_kit::MdxComponents(|name, body| {
+    match name {
+        "Counter" => Some(rsx! { Counter { label: body.to_owned() } }),
+        _ => None,
+    }
+}));
+```
+
+Type three backticks followed by `component Counter`, add the text
+`Clicks` on the next line, then close the fence. Try the live result below.
+
+```component Counter
+Clicks
+```

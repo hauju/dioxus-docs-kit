@@ -17,7 +17,7 @@ description: >-
 
 # Dioxus Docs Kit Integration
 
-Integrate `dioxus-docs-kit` (v0.5) into any Dioxus 0.7 fullstack project.
+Integrate `dioxus-docs-kit` (v0.11) into any Dioxus 0.7 fullstack project.
 
 ## Pre-flight
 
@@ -37,10 +37,10 @@ Add to the consumer project's `Cargo.toml`:
 ```toml
 [dependencies]
 dioxus = { version = "0.7.10", features = ["router", "fullstack"] }
-dioxus-docs-kit = { version = "0.5", default-features = false }
+dioxus-docs-kit = { version = "0.11", default-features = false }
 
 [build-dependencies]
-oxidt-docs-kit-build = "0.5"
+oxidt-docs-kit-build = "0.11"
 ```
 
 Wire features so `web` propagates to the kit:
@@ -50,6 +50,8 @@ Wire features so `web` propagates to the kit:
 default = ["web"]
 web = ["dioxus/web", "dioxus-docs-kit/web"]
 server = ["dioxus/server", "dioxus-docs-kit/server"]
+# Enable openapi in the app features when bundling API specs
+openapi = ["dioxus-docs-kit/openapi"]
 # Optional: keep mermaid rendering
 mermaid = ["dioxus-docs-kit/mermaid"]
 ```
@@ -196,7 +198,9 @@ bundle carries a format version the runtime checks.
 
 ## Step 5: Routes
 
-Extend the `Route` enum:
+For a standard docs site, mount `DocsSite { registry: &*DOCS, path: slug.join("/"), base_path: "/docs" }` in the docs route and link `DOCS_KIT_CSS` in the app. Skip the custom layout below.
+
+For a custom header or blog, extend the `Route` enum:
 
 ```rust
 #[derive(Debug, Clone, Routable, PartialEq)]

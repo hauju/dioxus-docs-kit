@@ -40,9 +40,11 @@ pub struct EndpointPageProps {
 /// Right column (sticky): curl example, response JSON example.
 #[component]
 pub fn EndpointPage(props: EndpointPageProps) -> Element {
-    let op = &props.operation;
-    let spec = &props.spec;
+    render_endpoint(&props.operation, &props.spec)
+}
 
+/// Render an operation directly from a registry without copying the specification.
+pub fn render_endpoint(op: &ApiOperation, spec: &OpenApiSpec) -> Element {
     let base_url = spec
         .servers
         .first()
@@ -147,7 +149,7 @@ pub fn EndpointPage(props: EndpointPageProps) -> Element {
                                 }
                             }
                             div { class: "dk-code-block-body bg-base-200",
-                                {code_sample(curl.clone(), SampleLang::Bash)}
+                                {code_sample(curl, SampleLang::Bash)}
                             }
                         }
                     }

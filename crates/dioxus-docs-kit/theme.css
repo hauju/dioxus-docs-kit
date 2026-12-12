@@ -246,3 +246,22 @@ pre.mermaid,
     white-space: pre-wrap;
     color: var(--color-error, #b42318);
 }
+
+@media (prefers-reduced-motion: no-preference) {
+    .dk-drawer[open] {
+        transition: translate .2s ease-out;
+        @starting-style { translate: -100% 0; }
+    }
+}
+
+.dk-permalink {
+    margin-inline-start: .4em;
+    font-weight: 400;
+    text-decoration: none;
+    opacity: .55;
+}
+@media (hover: hover) {
+    :is(h2,h3,h4):not(:hover) > .dk-permalink:not(:focus) {
+        opacity: 0;
+    }
+}

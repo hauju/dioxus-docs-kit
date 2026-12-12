@@ -127,6 +127,8 @@ jobs:
           bunx @tailwindcss/cli -i tailwind.css -o assets/tailwind.css
       - name: Run unit tests
         run: cargo test --workspace --all-features
+      - name: Check the example without optional integrations
+        run: cargo check -p dioxus-docs-kit-example --no-default-features --features web
 
   msrv:
     name: MSRV (rust-version)
@@ -233,6 +235,7 @@ jobs:
           python3 "$GITHUB_WORKSPACE/scripts/browser-smoke.py" http://127.0.0.1:18479
           cd "$GITHUB_WORKSPACE"
           DOCS_TEST_URL=http://127.0.0.1:18479 bun run test:diagrams:site
+          bun test scripts/site.test.js
 
       # Registry secrets are unavailable on fork PRs, so only set up Docker and
       # push the image on push events.

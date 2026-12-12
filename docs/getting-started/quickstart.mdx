@@ -30,8 +30,8 @@ Before you begin, make sure you have the following installed:
     Clone this documentation template:
 
     ```bash
-    git clone https://github.com/hauju/dioxus-docs-kit.git
-    cd dioxus-docs-kit
+    dx new my-docs --template gh:hauju/dioxus-docs-kit-template
+    cd my-docs
     ```
   </Step>
 </Steps>
@@ -53,7 +53,7 @@ The development server will start at `http://localhost:8080` by default.
 Here's an overview of the project structure:
 
 ```text
-dioxus-docs-kit/
+my-docs/
 ├── docs/                        # Documentation content (MDX)
 │   ├── _nav.json               # Navigation configuration
 │   ├── getting-started/        # Getting started guides
@@ -62,10 +62,7 @@ dioxus-docs-kit/
 ├── src/
 │   └── main.rs                 # App entry point & docs glue code
 ├── build.rs                     # Parses docs into a content bundle
-└── crates/
-    ├── dioxus-docs-kit/         # Reusable docs site shell
-    ├── oxidt-docs-kit-build/   # Build-time helper for content embedding
-    └── dioxus-mdx/              # MDX parsing and rendering
+└── Cargo.toml                   # Kit and build helper dependencies
 ```
 
 ## Adding Documentation

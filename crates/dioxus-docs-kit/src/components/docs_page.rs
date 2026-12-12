@@ -1,5 +1,5 @@
 use dioxus::prelude::*;
-use dioxus_mdx::{DocContent, DocTableOfContents, EndpointPage, extract_headers};
+use dioxus_mdx::{DocTableOfContents, StaticDocContent, extract_headers, render_endpoint};
 
 use crate::DocsContext;
 use crate::registry::DocsRegistry;
@@ -43,7 +43,7 @@ pub fn DocsPageContent(path: String, article_footer: Option<Element>) -> Element
         return rsx! {
             DocsPageMeta { path: path.clone() }
             div { class: "dk-endpoint flex flex-col",
-                EndpointPage { operation: operation.clone(), spec: spec.clone() }
+                {render_endpoint(operation, spec)}
                 main { class: "px-8 lg:px-12 pb-12",
                     div { class: "max-w-2xl",
                         if let Some(ft) = article_footer {
@@ -115,7 +115,15 @@ pub fn DocsPageContent(path: String, article_footer: Option<Element>) -> Element
                         prose-p:text-base-content/80 prose-p:leading-relaxed
                         prose-a:text-primary prose-a:no-underline hover:prose-a:underline
                         prose-code:bg-base-200 prose-code:px-1.5 prose-code:py-0.5 prose-code:rounded prose-code:text-sm",
-                        DocContent { nodes: doc.content.clone() }
+                        StaticDocContent { key: "{path}", nodes: &doc.content }
+                    }
+
+                    if let Some(base) = &ctx.edit_url {
+                        a {
+                            class: "dk-edit-page inline-block mt-8 text-sm text-primary hover:underline",
+                            href: join_site_url(base, "", &format!("{path}.mdx")),
+                            "Edit this page"
+                        }
                     }
 
                     // Optional consumer footer slot (e.g. "Was this helpful?")

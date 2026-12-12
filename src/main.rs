@@ -6,7 +6,7 @@ use dioxus_docs_kit::lucide::{
 use dioxus_docs_kit::{
     BlogCategoryPage, BlogConfig, BlogContext, BlogLayout, BlogList, BlogPostView, BlogRegistry,
     BlogThemeToggle, CodeBlockNode, DocCodeBlock, DocsConfig, DocsContext, DocsLayout,
-    DocsPageContent, DocsRegistry, DocsWebMcp, SearchButton, SearchModal, SkillPage, SkillsConfig,
+    DocsPageContent, DocsRegistry, SearchButton, SearchModal, SkillPage, SkillsConfig,
     SkillsContext, SkillsIndex, SkillsLayout, SkillsRegistry, ThemeToggle, use_blog_providers,
     use_docs_context, use_docs_providers, use_skills_providers,
 };
@@ -15,20 +15,6 @@ use std::sync::LazyLock;
 // The wasm32 `stderr` shim now lives in the `dioxus-docs-kit` library
 // (`crates/dioxus-docs-kit/src/lib.rs`) so library consumers get it too; this
 // binary picks it up transitively.
-
-// Referenced by name from `index.html`, not from Rust, so the hash suffix is
-// off and `#[used]` keeps it in the bundle. The polyfill has to be a plain
-// `<script>` in the head: it must install `document.modelContext` before the
-// wasm renders and `DocsWebMcp` registers its tools, which rules out injecting
-// it from a component.
-#[cfg(feature = "webmcp")]
-#[used]
-static WEBMCP_POLYFILL: Asset = asset!(
-    "/assets/webmcp-polyfill.js",
-    AssetOptions::js()
-        .with_minify(false)
-        .with_hash_suffix(false)
-);
 
 // ============================================================================
 // Documentation Registry
@@ -103,6 +89,9 @@ const INFRAPAGE_LOGO: Asset = asset!("/assets/infrapage_logo.ico");
 const STEPSHOTS_LOGO: Asset = asset!("/assets/stepshots_logo.svg");
 const FAVICON: Asset = asset!("/assets/favicon.ico");
 const MAIN_CSS: Asset = asset!("/assets/main.css");
+#[cfg(not(example_css))]
+const TAILWIND_CSS: Asset = dioxus_docs_kit::DOCS_KIT_CSS;
+#[cfg(example_css)]
 const TAILWIND_CSS: Asset = asset!("/assets/tailwind.css");
 
 // ============================================================================
@@ -178,6 +167,13 @@ fn main() {
 
 #[component]
 fn App() -> Element {
+    // Install synchronously before DocsWebMcp mounts. Disabled builds make
+    // no request for the polyfill.
+    #[cfg(all(feature = "webmcp", target_arch = "wasm32"))]
+    use_hook(|| {
+        let _ = document::eval(include_str!("../assets/webmcp-polyfill.js"));
+    });
+
     let mut preset = use_signal(|| "default".to_string());
     use_context_provider(|| CurrentPreset(preset));
 
@@ -430,9 +426,20 @@ fn MyDocsLayout() -> Element {
     )
     .with_site_url(SITE_URL)
     .with_markdown_alternate(true)
+    .with_edit_url("https://github.com/hauju/dioxus-docs-kit/edit/main/docs")
     .with_llms_txt(true);
 
+    use_context_provider(|| {
+        dioxus_docs_kit::MdxComponents(|name, body| match name {
+            "Counter" => Some(rsx! { Counter { label: body.to_owned() } }),
+            _ => None,
+        })
+    });
     let providers = use_docs_providers(&DOCS, docs_ctx);
+    #[cfg(feature = "webmcp")]
+    let tools = rsx! { dioxus_docs_kit::DocsWebMcp {} };
+    #[cfg(not(feature = "webmcp"))]
+    let tools = rsx! {};
 
     rsx! {
         DocsLayout {
@@ -447,8 +454,20 @@ fn MyDocsLayout() -> Element {
             // Hands the docs to an in-browser agent as WebMCP tools. Mounted
             // here so the registrations live exactly as long as the docs
             // section: leaving it unregisters them.
-            DocsWebMcp {}
+            {tools}
             Outlet::<Route> {}
+        }
+    }
+}
+
+#[component]
+fn Counter(label: String) -> Element {
+    let mut count = use_signal(|| 0u32);
+    rsx! {
+        button {
+            class: "btn btn-primary",
+            onclick: move |_| count += 1,
+            "{label} {count}"
         }
     }
 }
@@ -633,6 +652,12 @@ fn Navbar() -> Element {
     )
     .with_site_url(SITE_URL);
 
+    use_context_provider(|| {
+        dioxus_docs_kit::MdxComponents(|name, body| match name {
+            "Counter" => Some(rsx! { Counter { label: body.to_owned() } }),
+            _ => None,
+        })
+    });
     let providers = use_docs_providers(&DOCS, docs_ctx);
 
     // Theme state (persisted preference + data-theme application)
@@ -841,10 +866,8 @@ fn UsedBySection() -> Element {
 
 // ── Code Example ─────────────────────────────────────────────────────────────
 
-const CODE_SNIPPET: &str = r#"use dioxus_docs_kit::{
-    DocsConfig, DocsContext, DocsLayout, DocsPageContent,
-    DocsRegistry, SearchButton, use_docs_providers,
-};
+const CODE_SNIPPET: &str = r#"use dioxus::prelude::*;
+use dioxus_docs_kit::{DocsConfig, DocsRegistry, DocsSite};
 use std::sync::LazyLock;
 
 // build.rs: oxidt_docs_kit_build::DocsBuild::new("docs/_nav.json")
@@ -853,21 +876,14 @@ use std::sync::LazyLock;
 
 static DOCS: LazyLock<DocsRegistry> = LazyLock::new(|| {
     DocsConfig::new(dioxus_docs_kit::docs_bundle!())
-        .with_default_path("getting-started/introduction")
         .with_theme_toggle("light", "dark", "dark")
         .build()
 });
 
 #[component]
-fn MyDocsLayout() -> Element {
-    let docs_ctx = DocsContext::new(current_path, "/docs", navigate);
-    let providers = use_docs_providers(&DOCS, docs_ctx);
-
+fn DocsPage(slug: Vec<String>) -> Element {
     rsx! {
-        DocsLayout {
-            header: rsx! { SearchButton { search_open: providers.search_open } },
-            Outlet::<Route> {}
-        }
+        DocsSite { registry: &*DOCS, path: slug.join("/"), base_path: "/docs" }
     }
 }"#;
 

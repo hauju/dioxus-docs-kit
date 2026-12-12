@@ -19,12 +19,29 @@ pub struct DocNodeRendererProps {
 /// Render a single DocNode.
 #[component]
 pub fn DocNodeRenderer(props: DocNodeRendererProps) -> Element {
-    match &props.node {
+    render_node(&props.node)
+}
+
+/// Render a prebuilt page borrowed from a static registry. Only the individual
+/// interactive components need owned props.
+#[component]
+pub fn StaticDocContent(nodes: &'static [DocNode]) -> Element {
+    rsx! {
+        div { class: "doc-content",
+            for node in nodes {
+                {render_node(node)}
+            }
+        }
+    }
+}
+
+fn render_node(node: &DocNode) -> Element {
+    match node {
         DocNode::Html(html) => {
             rsx! {
                 div {
                     class: "prose-content",
-                    dangerous_inner_html: html.clone(),
+                    dangerous_inner_html: heading_links(html),
                 }
             }
         }
@@ -120,6 +137,44 @@ pub fn DocNodeRenderer(props: DocNodeRendererProps) -> Element {
         // renders nothing rather than failing to compile.
         _ => rsx! {},
     }
+}
+
+// The build pipeline emits exactly <h2 id="slug"> through <h4 id="slug">.
+// Keep the original fragment target and any inline markup in the heading.
+fn heading_links(html: &str) -> String {
+    let mut output = String::with_capacity(html.len());
+    let mut rest = html;
+    while let Some((before, after)) = rest.split_once("<h") {
+        output.push_str(before);
+        output.push_str("<h");
+        rest = after;
+        if let Some((tag, body)) = after.split_once('>')
+            && let Some((level, attr)) = tag.split_once(" id=\"")
+            && matches!(level, "2" | "3" | "4")
+            && let Some(id) = attr.strip_suffix('"')
+            && !id.is_empty()
+            && id
+                .chars()
+                .all(|c| c.is_alphanumeric() || matches!(c, '-' | '_'))
+            && let Some((title, end)) = body.split_once(&format!("</h{level}>"))
+        {
+            use std::fmt::Write;
+            write!(output, r##"{tag}>{title}<a class="dk-permalink" aria-label="Permalink to {id}" href="#{id}">#</a></h{level}>"##).unwrap();
+            rest = end;
+        }
+    }
+    output.push_str(rest);
+    output
+}
+
+#[test]
+fn permalinks_preserve_html() {
+    let html = r#"<hr><h2 id="hi"><em>Hello</em></h2><h3 id="two">Two</h3><h4>No id</h4>"#;
+    let result = heading_links(html);
+    assert_eq!(result.matches("dk-permalink").count(), 2);
+    assert!(result.contains(r##"href="#hi""##));
+    assert!(result.starts_with(r#"<hr><h2 id="hi"><em>Hello</em>"#));
+    assert!(result.ends_with("<h4>No id</h4>"));
 }
 
 /// Props for DocContent component.

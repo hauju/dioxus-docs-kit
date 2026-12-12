@@ -126,9 +126,10 @@ pub use components::{
     ApiInfoHeader, DocAccordionGroup, DocAccordionItem, DocCallout, DocCard, DocCardGroup,
     DocCodeBlock, DocCodeGroup, DocContent, DocExpandable, DocNodeRenderer, DocParamField,
     DocRequestExample, DocResponseExample, DocResponseField, DocSteps, DocTableOfContents, DocTabs,
-    DocUpdate, EndpointCard, EndpointPage, MdxIcon, MethodBadge, OpenApiViewer, ParameterItem,
-    ParametersList, RequestBodySection, ResponseItem, ResponsesList, SchemaDefinitions,
-    SchemaTypeLabel, SchemaViewer, TagGroup, UngroupedEndpoints,
+    DocUpdate, EndpointCard, EndpointPage, MdxComponents, MdxIcon, MethodBadge, OpenApiViewer,
+    ParameterItem, ParametersList, RequestBodySection, ResponseItem, ResponsesList,
+    SchemaDefinitions, SchemaTypeLabel, SchemaViewer, StaticDocContent, TagGroup,
+    UngroupedEndpoints, render_endpoint,
 };
 
 // Runtime MDX parsing components need both features.

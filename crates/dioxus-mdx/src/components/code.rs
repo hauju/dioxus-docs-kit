@@ -12,6 +12,21 @@ use hl_lite::{Kind, Lang};
 use super::mermaid::MermaidDiagram;
 use crate::parser::{CodeBlockNode, CodeGroupNode};
 
+/// Provide with `use_context_provider` to resolve named `component` fences.
+/// Return RSX containing your component, or None for a plain code fallback.
+#[derive(Clone, Copy)]
+pub struct MdxComponents(pub fn(name: &str, body: &str) -> Option<Element>);
+
+/// Copy text through the browser clipboard and report the actual outcome.
+#[cfg(target_arch = "wasm32")]
+pub async fn copy_to_clipboard(text: String) -> bool {
+    let eval = document::eval(
+        "try { await navigator.clipboard.writeText(await dioxus.recv()); return true; }
+         catch { return false; }",
+    );
+    eval.send(text).is_ok() && eval.join::<bool>().await.unwrap_or(false)
+}
+
 /// Props for DocCodeBlock component.
 #[derive(Props, Clone, PartialEq)]
 pub struct DocCodeBlockProps {
@@ -22,15 +37,21 @@ pub struct DocCodeBlockProps {
 /// Single code block with syntax highlighting and copy button.
 #[component]
 pub fn DocCodeBlock(props: DocCodeBlockProps) -> Element {
+    let components = try_use_context::<MdxComponents>();
+    if props.block.language.as_deref() == Some("component")
+        && let Some(name) = props.block.filename.as_deref()
+        && let Some(rendered) = components.and_then(|c| (c.0)(name, &props.block.code))
+    {
+        return rendered;
+    }
+
     // Mermaid blocks are rendered as diagrams, not syntax-highlighted code
     #[cfg(feature = "mermaid")]
     if props.block.language.as_deref() == Some("mermaid") {
         return rsx! { MermaidDiagram { code: props.block.code.clone() } };
     }
 
-    let copied = use_signal(|| false);
     let code = props.block.code.clone();
-    let code_for_copy = code.clone();
 
     rsx! {
         // `not-prose` opts the whole block out of Tailwind Typography: a consumer's
@@ -49,10 +70,7 @@ pub fn DocCodeBlock(props: DocCodeBlockProps) -> Element {
                         }
                     }
                     // Copy button - always visible with subtle opacity
-                    CopyButton {
-                        code: code_for_copy.clone(),
-                        copied: copied,
-                    }
+                    CopyButton { code: code.clone() }
                 }
             }
 
@@ -71,10 +89,7 @@ pub fn DocCodeBlock(props: DocCodeBlockProps) -> Element {
                 // Copy button for blocks without header
                 if props.block.language.is_none() && props.block.filename.is_none() {
                     div { class: "absolute top-3 right-3",
-                        CopyButton {
-                            code: code_for_copy,
-                            copied: copied,
-                        }
+                        CopyButton { code: code.clone() }
                     }
                 }
             }
@@ -89,10 +104,44 @@ pub struct DocCodeGroupProps {
     pub group: CodeGroupNode,
 }
 
+// Shared by code groups in this app. A local index still distinguishes files
+// in a group with several examples in the same language.
+static LANGUAGE: GlobalSignal<Option<String>> = Signal::global(|| None);
+
+fn preferred_tab(blocks: &[CodeBlockNode], local: usize, language: Option<&str>) -> usize {
+    let local = if local < blocks.len() { local } else { 0 };
+    let Some(language) = language else {
+        return local;
+    };
+    if blocks.get(local).and_then(|b| b.language.as_deref()) == Some(language) {
+        return local;
+    }
+    blocks
+        .iter()
+        .position(|b| b.language.as_deref() == Some(language))
+        .unwrap_or(local)
+}
+
 /// Code group with multiple language variants in tabs.
 #[component]
 pub fn DocCodeGroup(props: DocCodeGroupProps) -> Element {
-    let mut active_tab = use_signal(|| 0usize);
+    let mut local = use_signal(|| 0usize);
+    #[cfg(target_arch = "wasm32")]
+    use_effect(|| {
+        if LANGUAGE.peek().is_none() {
+            spawn(async {
+                let read = document::eval(
+                    "try { return localStorage.getItem('dk-language'); } catch { return null; }",
+                );
+                if let Ok(Some(lang)) = read.join::<Option<String>>().await
+                    && LANGUAGE.peek().is_none()
+                {
+                    *LANGUAGE.write() = Some(lang);
+                }
+            });
+        }
+    });
+    let active_tab = preferred_tab(&props.group.blocks, local(), LANGUAGE.read().as_deref());
 
     rsx! {
         div { class: "dk-code-block not-prose my-6 inline-block max-w-full rounded-lg border border-base-content/10 overflow-hidden",
@@ -101,12 +150,24 @@ pub fn DocCodeGroup(props: DocCodeGroupProps) -> Element {
                 for (i, block) in props.group.blocks.iter().enumerate() {
                     button {
                         key: "{i}",
-                        class: if active_tab() == i {
+                        class: if active_tab == i {
                             "px-4 py-2.5 text-sm font-medium text-primary border-b-2 border-primary -mb-px bg-base-200/60 transition-colors"
                         } else {
                             "px-4 py-2.5 text-sm font-medium text-base-content/60 hover:text-base-content hover:bg-base-300/20 transition-colors"
                         },
-                        onclick: move |_| active_tab.set(i),
+                        aria_pressed: active_tab == i,
+                        onclick: {
+                            let language = block.language.clone();
+                            move |_| {
+                                local.set(i);
+                                *LANGUAGE.write() = language.clone();
+                                #[cfg(target_arch = "wasm32")]
+                                if let Some(lang) = &language {
+                                    let value = serde_json::to_string(lang).unwrap();
+                                    let _ = document::eval(&format!("try {{ localStorage.setItem('dk-language', {value}); }} catch {{}}"));
+                                }
+                            }
+                        },
                         if let Some(filename) = &block.filename {
                             "{filename}"
                         } else if let Some(lang) = &block.language {
@@ -119,8 +180,8 @@ pub fn DocCodeGroup(props: DocCodeGroupProps) -> Element {
             }
 
             // Active code block
-            if let Some(block) = props.group.blocks.get(active_tab()) {
-                CodeGroupBlock { block: block.clone() }
+            if let Some(block) = props.group.blocks.get(active_tab) {
+                CodeGroupBlock { key: "{active_tab}", block: block.clone() }
             }
         }
     }
@@ -135,7 +196,6 @@ struct CodeGroupBlockProps {
 /// Code block within a code group (no top border radius).
 #[component]
 fn CodeGroupBlock(props: CodeGroupBlockProps) -> Element {
-    let copied = use_signal(|| false);
     let code = props.block.code.clone();
 
     rsx! {
@@ -146,10 +206,7 @@ fn CodeGroupBlock(props: CodeGroupBlockProps) -> Element {
                 filename: props.block.filename.clone(),
             }
             div { class: "absolute top-3 right-3",
-                CopyButton {
-                    code: code.clone(),
-                    copied: copied,
-                }
+                CopyButton { code: code.clone() }
             }
         }
     }
@@ -222,46 +279,36 @@ pub(crate) fn code_language(language: Option<&str>, filename: Option<&str>) -> O
         .or_else(|| filename.and_then(Lang::from_path))
 }
 
-/// Props for CopyButton.
-#[derive(Props, Clone, PartialEq)]
-struct CopyButtonProps {
-    code: String,
-    copied: Signal<bool>,
-}
-
-/// Copy to clipboard button.
 #[component]
-fn CopyButton(props: CopyButtonProps) -> Element {
+fn CopyButton(code: String) -> Element {
     #[allow(unused_mut)]
-    let mut copied = props.copied;
-    let code = props.code.clone();
-
+    let mut result = use_signal(|| None::<bool>);
+    let label = match result() {
+        Some(true) => "Copied",
+        Some(false) => "Copy failed",
+        None => "Copy code",
+    };
     rsx! {
         button {
             class: "btn btn-ghost btn-xs opacity-60 hover:opacity-100 group-hover:opacity-100 transition-all duration-150 hover:bg-base-content/10",
-            "aria-label": if copied() { "Copied" } else { "Copy code" },
+            aria_label: label,
+            title: label,
             "data-code": "{code}",
             onclick: move |_| {
-                // Use JavaScript for clipboard (client-side only)
                 #[cfg(target_arch = "wasm32")]
                 {
-                    use dioxus::prelude::*;
-                    let code = code.clone();
+                    let text = code.clone();
                     spawn(async move {
-                        // Use eval to copy to clipboard
-                        let js = format!(
-                            "navigator.clipboard.writeText({}).catch(console.error)",
-                            serde_json::to_string(&code).unwrap_or_default()
-                        );
-                        let _ = document::eval(&js);
-                        copied.set(true);
+                        result.set(Some(copy_to_clipboard(text).await));
                         gloo_timers::future::TimeoutFuture::new(2000).await;
-                        copied.set(false);
+                        result.set(None);
                     });
                 }
             },
-            if copied() {
+            if result() == Some(true) {
                 Icon { class: "size-4 text-success", icon: LdCheck }
+            } else if result() == Some(false) {
+                "Copy failed"
             } else {
                 Icon { class: "size-4", icon: LdCopy }
             }
@@ -272,6 +319,18 @@ fn CopyButton(props: CopyButtonProps) -> Element {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn language_preference_handles_missing_and_duplicate_languages() {
+        let blocks = ["rs", "js", "rs"].map(|lang| CodeBlockNode {
+            language: Some(lang.into()),
+            filename: None,
+            code: String::new(),
+        });
+        assert_eq!(preferred_tab(&blocks, 0, Some("js")), 1);
+        assert_eq!(preferred_tab(&blocks, 2, Some("rs")), 2);
+        assert_eq!(preferred_tab(&blocks, 9, Some("py")), 0);
+    }
 
     #[test]
     fn fence_slug_wins() {

@@ -4,7 +4,9 @@
 
 use dioxus::prelude::*;
 use dioxus_mdx::lucide::{Icon, LdExternalLink, LdFileText, LdGithub, LdMenu};
-use dioxus_mdx::{CodeBlockNode, DocCodeBlock, DocContent, DocTableOfContents, extract_headers};
+use dioxus_mdx::{
+    CodeBlockNode, DocCodeBlock, DocTableOfContents, StaticDocContent, extract_headers,
+};
 
 use crate::SkillsContext;
 use crate::components::blog::listing_tags;
@@ -299,7 +301,7 @@ pub fn SkillPage(slug: String) -> Element {
                         prose-p:text-base-content/80 prose-p:leading-relaxed
                         prose-a:text-primary prose-a:no-underline hover:prose-a:underline
                         prose-code:bg-base-200 prose-code:px-1.5 prose-code:py-0.5 prose-code:rounded prose-code:text-sm",
-                        DocContent { nodes: skill.body.clone() }
+                        StaticDocContent { key: "{slug}", nodes: &skill.body }
                     }
                 }
             }

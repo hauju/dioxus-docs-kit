@@ -23,10 +23,10 @@ This guide walks you through adding `dioxus-docs-kit` to an existing Dioxus 0.7 
     ```toml
     [dependencies]
     dioxus = { version = "0.7", features = ["router", "fullstack"] }
-    dioxus-docs-kit = "0.7"
+    dioxus-docs-kit = "0.11"
 
     [build-dependencies]
-    oxidt-docs-kit-build = "0.7"
+    oxidt-docs-kit-build = "0.11"
 
     [features]
     default = ["web"]
@@ -111,7 +111,7 @@ This guide walks you through adding `dioxus-docs-kit` to an existing Dioxus 0.7 
     ```rust
     use dioxus::prelude::*;
     use dioxus_docs_kit::{
-        DocsConfig, DocsContext, DocsLayout, DocsPageContent,
+        DocsConfig, use_docs_context, DocsLayout, DocsPageContent,
         DocsRegistry, use_docs_providers,
     };
     use std::sync::LazyLock;
@@ -137,15 +137,15 @@ This guide walks you through adding `dioxus-docs-kit` to an existing Dioxus 0.7 
         let nav = use_navigator();
         let route = use_route::<Route>();
 
-        let current_path = use_memo(move || match route.clone() {
+        let current_path = match route {
             Route::DocsPage { slug } => slug.join("/"),
             _ => String::new(),
-        });
+        };
 
         // The constructor defaults the meta fields (`auto_meta: true`,
         // no site_url, no markdown alternate links); use the `with_*`
         // setters to override them.
-        let docs_ctx = DocsContext::new(
+        let docs_ctx = use_docs_context(
             current_path,
             "/docs",
             Callback::new(move |path: String| {

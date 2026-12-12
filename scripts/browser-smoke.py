@@ -44,7 +44,7 @@ def browser(*args):
 
 DIAGNOSTICS = (
     "JSON.stringify({href: location.href, readyState: document.readyState, title: document.title, "
-    "hotkey: typeof window.__dkSearchHotkey, dialogOpen: document.querySelector('dialog')?.open, "
+    "hotkey: typeof window.__dkSearchHotkey, dialogOpen: document.querySelector('dialog.dk-search-backdrop')?.open, "
     "category: !!document.querySelector('.dk-blog-category'), h1: document.querySelector('h1')?.textContent, "
     "active: document.activeElement?.tagName, scrollY, width: innerWidth, height: innerHeight})"
 )
@@ -71,12 +71,12 @@ def expect(expression):
 
 def open_search():
     browser("click", ".dk-search-trigger")
-    expect("document.querySelector('dialog:modal') && document.activeElement.matches('[role=combobox]')")
+    expect("document.querySelector('dialog.dk-search-backdrop:modal') && document.activeElement.matches('[role=combobox]')")
 
 
 # The docs register themselves as WebMCP tools for an in-browser agent. Chrome
 # for Testing 153+ has `document.modelContext` natively; older builds get the
-# polyfill index.html loads, so which one answers depends on the browser the
+# polyfill the example app loads, so which one answers depends on the browser the
 # runner installed. The native API differs from the polyfill in three ways the
 # helpers below absorb: `getTools()` hands back `inputSchema` as a JSON string,
 # `executeTool` on Chrome 153/154 only parses JSON-string arguments (155+ takes
@@ -216,7 +216,7 @@ try:
     browser("open", origin + "/docs/getting-started/introduction")
     browser("set", "viewport", "1280", "900")
     expect("typeof window.__dkSearchHotkey === 'function'")
-    expect("getComputedStyle(document.querySelector('dialog')).display === 'none'")
+    expect("getComputedStyle(document.querySelector('dialog.dk-search-backdrop')).display === 'none'")
     for path, title, description in [INTRO, QUICKSTART, API, POST]:
         check_page_response(path, 200, path, title, description)
     expect_head(*INTRO)
@@ -292,7 +292,7 @@ try:
     expect("document.activeElement.matches('[role=combobox]')")
     browser("press", "Shift+Tab")
     browser("press", "Escape")
-    expect("!document.querySelector('dialog').open && document.activeElement.matches('.dk-search-trigger')")
+    expect("!document.querySelector('dialog.dk-search-backdrop').open && document.activeElement.matches('.dk-search-trigger')")
 
     open_search()
     expect("document.querySelector('[role=combobox]').value === ''")
@@ -303,18 +303,18 @@ try:
     browser("eval", "window.__docsKitExpectedTarget = document.querySelector('[aria-selected=true]').dataset.target")
     browser("press", "Enter")
     expect("decodeURI(location.pathname + location.hash) === '/docs/' + window.__docsKitExpectedTarget")
-    expect("!document.querySelector('dialog').open && document.querySelector('.dk-article h1')")
+    expect("!document.querySelector('dialog.dk-search-backdrop').open && document.querySelector('.dk-article h1')")
 
     open_search()
     browser("fill", "[role=combobox]", "zzzz-no-matching-document-zzzz")
     expect("document.querySelectorAll('[role=option]').length === 0 && !document.querySelector('[role=combobox]').hasAttribute('aria-activedescendant')")
     browser("press", "ArrowDown")
     browser("press", "Enter")
-    expect("document.querySelector('dialog').open")
+    expect("document.querySelector('dialog.dk-search-backdrop').open")
     browser("press", "Escape")
 
     # The shared shell must behave identically on a small blog viewport.
-    expect("!document.querySelector('dialog').open")
+    expect("!document.querySelector('dialog.dk-search-backdrop').open")
     browser("scrollintoview", 'a[href="/blog"]')
     browser("click", 'a[href="/blog"]')
     expect("location.pathname === '/blog' && document.querySelector('[role=combobox]').getAttribute('aria-label') === 'Search posts...'")
@@ -326,11 +326,11 @@ try:
     browser("set", "viewport", "390", "844")
     expect("typeof window.__dkSearchHotkey === 'function'")
     browser("press", "Control+k")
-    expect("document.querySelector('dialog:modal') && document.activeElement.matches('[role=combobox]')")
+    expect("document.querySelector('dialog.dk-search-backdrop:modal') && document.activeElement.matches('[role=combobox]')")
     browser("fill", "[role=combobox]", "rust")
     expect("document.querySelectorAll('[role=option]').length > 0")
     browser("press", "Enter")
-    expect("location.pathname.startsWith('/blog/') && !document.querySelector('dialog').open")
+    expect("location.pathname.startsWith('/blog/') && !document.querySelector('dialog.dk-search-backdrop').open")
     # Category URLs must render without JavaScript and return real not-found statuses.
     check_page_response("/blog/categories/rust", 200, "/blog/categories/rust")
     check_page_response("/blog/categories/rust/page/1", 200, "/blog/categories/rust")

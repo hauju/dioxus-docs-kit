@@ -1,6 +1,11 @@
+# Compile the example site's own theme and landing page styles.
+example-css:
+    bun install --frozen-lockfile
+    ./node_modules/.bin/tailwindcss -i tailwind.css -o assets/tailwind.css
+
 # Build the application
 [group("dev")]
-build:
+build: example-css
     cargo build --workspace
 
 # Run tests (matches CI)
@@ -10,7 +15,7 @@ test:
 
 # Start the application
 [group("dev")]
-serve:
+serve: example-css
     dx serve
 
 # Run Chromium checks against an already running preview (agent-browser 0.23.4).

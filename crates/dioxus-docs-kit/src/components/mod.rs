@@ -3,6 +3,7 @@ mod copy_page;
 mod docs_layout;
 mod docs_meta;
 mod docs_page;
+mod docs_site;
 mod managed_head;
 mod mobile_drawer;
 mod page_nav;
@@ -20,6 +21,7 @@ pub use docs_layout::{
 };
 pub use docs_meta::DocsPageMeta;
 pub use docs_page::DocsPageContent;
+pub use docs_site::{DocsSite, DocsVersion, DocsVersionSwitcher};
 pub use mobile_drawer::MobileDrawer;
 pub use page_nav::DocsPageNav;
 pub use search_modal::SearchModal;

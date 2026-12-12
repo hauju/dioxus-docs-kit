@@ -26,101 +26,15 @@ pub struct DocTableOfContentsProps {
 /// The component uses data attributes and CSS for active state styling.
 #[component]
 pub fn DocTableOfContents(props: DocTableOfContentsProps) -> Element {
-    // Extract header IDs for the observer
-    #[allow(unused_variables)]
-    let header_ids: Vec<String> = props.headers.iter().map(|(id, _, _)| id.clone()).collect();
-
-    // Set up IntersectionObserver to track visible sections (client-side only)
     #[cfg(target_arch = "wasm32")]
     {
-        let header_ids_for_effect = header_ids.clone();
-        use_effect(use_reactive!(|header_ids_for_effect| {
-            let ids = header_ids_for_effect.clone();
-            if ids.is_empty() {
-                return;
-            }
-
-            // Set up IntersectionObserver and scroll listener via JavaScript
-            // Uses data-toc-link attributes to find and update TOC links
-            let js = format!(
-                r#"
-                (function() {{
-                    // Remove the previous page's scroll listener before adding a
-                    // new one, so navigation doesn't accumulate handlers.
-                    if (window.tocCleanup) {{ window.tocCleanup(); }}
-
-                    const ids = {};
-
-                    // Update active TOC item
-                    function setActiveTocItem(activeId) {{
-                        // Remove active class from all TOC links
-                        document.querySelectorAll('[data-toc-link]').forEach(link => {{
-                            link.classList.remove('toc-active');
-                            link.classList.add('toc-inactive');
-                        }});
-
-                        // Add active class to the current link
-                        if (activeId) {{
-                            const activeLink = document.querySelector(`[data-toc-link="${{activeId}}"]`);
-                            if (activeLink) {{
-                                activeLink.classList.remove('toc-inactive');
-                                activeLink.classList.add('toc-active');
-                            }}
-                        }}
-                    }}
-
-                    // Find the currently active heading based on scroll position
-                    function updateActiveHeading() {{
-                        let activeId = null;
-                        const scrollPos = window.scrollY + 100; // Offset for fixed header
-
-                        for (const id of ids) {{
-                            const el = document.getElementById(id);
-                            if (el) {{
-                                const rect = el.getBoundingClientRect();
-                                const absoluteTop = rect.top + window.scrollY;
-                                if (absoluteTop <= scrollPos) {{
-                                    activeId = id;
-                                }}
-                            }}
-                        }}
-
-                        setActiveTocItem(activeId);
-                    }}
-
-                    // Debounce scroll handler
-                    let scrollTimeout;
-                    function handleScroll() {{
-                        clearTimeout(scrollTimeout);
-                        scrollTimeout = setTimeout(updateActiveHeading, 10);
-                    }}
-
-                    // Set up scroll listener
-                    window.addEventListener('scroll', handleScroll, {{ passive: true }});
-
-                    // Initial update
-                    setTimeout(updateActiveHeading, 100);
-
-                    // Store cleanup function
-                    window.tocCleanup = () => {{
-                        window.removeEventListener('scroll', handleScroll);
-                        clearTimeout(scrollTimeout);
-                        window.tocCleanup = null;
-                    }};
-                }})();
-                "#,
-                serde_json::to_string(&ids).unwrap_or_default()
-            );
-
-            // Run the JavaScript
-            spawn(async move {
-                let _ = document::eval(&js);
-            });
+        let ids: Vec<_> = props.headers.iter().map(|(id, _, _)| id.clone()).collect();
+        use_effect(use_reactive!(|ids| {
+            let ids = serde_json::to_string(&ids).unwrap();
+            let _ = document::eval(&format!("const ids = {ids};\n{}", include_str!("toc.js")));
         }));
-
-        // Remove the scroll listener when the TOC unmounts (leaving docs pages).
         use_drop(|| {
-            let _ = document::eval("if (window.tocCleanup) { window.tocCleanup(); }");
+            let _ = document::eval("window.tocCleanup?.();");
         });
     }
 
@@ -149,7 +63,7 @@ pub fn DocTableOfContents(props: DocTableOfContentsProps) -> Element {
         style {
             r#"
             .toc-active {{
-                color: oklch(var(--p)) !important;
+                color: var(--dk-accent, var(--color-primary)) !important;
                 font-weight: 500;
             }}
             .toc-active::before {{
@@ -160,16 +74,16 @@ pub fn DocTableOfContents(props: DocTableOfContentsProps) -> Element {
                 transform: translateY(-50%);
                 width: 3px;
                 height: 18px;
-                background: oklch(var(--p));
+                background: var(--dk-accent, var(--color-primary));
                 border-radius: 9999px;
                 transition: all 0.15s ease-out;
             }}
             .toc-inactive {{
-                color: oklch(var(--bc) / 0.55);
+                color: color-mix(in srgb, currentColor 55%, transparent);
                 transition: color 0.15s ease-out;
             }}
             .toc-inactive:hover {{
-                color: oklch(var(--bc) / 0.9);
+                color: var(--color-base-content);
             }}
             "#
         }

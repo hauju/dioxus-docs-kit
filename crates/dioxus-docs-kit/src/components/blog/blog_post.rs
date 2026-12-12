@@ -1,6 +1,6 @@
 use dioxus::prelude::*;
 use dioxus_mdx::lucide::{Icon, LdClock};
-use dioxus_mdx::{DocContent, DocTableOfContents, extract_headers};
+use dioxus_mdx::{DocTableOfContents, StaticDocContent, extract_headers};
 
 use crate::BlogContext;
 use crate::blog::registry::BlogRegistry;
@@ -103,7 +103,7 @@ pub fn BlogPostView(slug: String) -> Element {
                         prose-p:text-base-content/80 prose-p:leading-relaxed
                         prose-a:text-primary prose-a:no-underline hover:prose-a:underline
                         prose-code:bg-base-200 prose-code:px-1.5 prose-code:py-0.5 prose-code:rounded prose-code:text-sm",
-                        DocContent { nodes: post.content.clone() }
+                        StaticDocContent { key: "{slug}", nodes: &post.content }
                     }
 
                     RelatedPosts { slug: slug.clone() }

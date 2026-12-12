@@ -87,10 +87,7 @@ In `src/main.rs`:
 
 ```rust
 use dioxus::prelude::*;
-use dioxus_docs_kit::{
-    DocsConfig, DocsLayout, DocsPageContent, DocsRegistry,
-    SearchButton, use_docs_context, use_docs_providers,
-};
+use dioxus_docs_kit::{DocsConfig, DocsRegistry, DocsSite};
 use std::sync::LazyLock;
 
 // Load the bundle build.rs wrote (docs, OpenAPI specs and search index,
@@ -105,10 +102,9 @@ static DOCS: LazyLock<DocsRegistry> = LazyLock::new(|| {
 #[derive(Debug, Clone, Routable, PartialEq)]
 enum Route {
     #[redirect("/", || Route::DocsPage { slug: vec!["getting-started".into(), "introduction".into()] })]
-    #[layout(MyDocsLayout)]
-        #[redirect("/docs", || Route::DocsPage { slug: vec!["getting-started".into(), "introduction".into()] })]
-        #[route("/docs/:..slug")]
-        DocsPage { slug: Vec<String> },
+    #[redirect("/docs", || Route::DocsPage { slug: vec!["getting-started".into(), "introduction".into()] })]
+    #[route("/docs/:..slug")]
+    DocsPage { slug: Vec<String> },
 }
 
 fn main() {
@@ -123,49 +119,17 @@ fn App() -> Element {
     }
 }
 
-/// Layout wrapper — wires DocsContext + DocsRegistry into the library
-#[component]
-fn MyDocsLayout() -> Element {
-    let nav = use_navigator();
-    let route = use_route::<Route>();
-
-    let current_path = match route {
-        Route::DocsPage { slug } => slug.join("/"),
-    };
-
-    // `use_docs_context` rewraps the path reactively for you. Building the
-    // signal yourself with a plain `use_memo(move || ...)` captures the first
-    // route and never updates — the sidebar highlight would freeze.
-    let docs_ctx = use_docs_context(
-        current_path,
-        "/docs",
-        Callback::new(move |path: String| {
-            let slug: Vec<String> = path.split('/').map(String::from).collect();
-            nav.push(Route::DocsPage { slug });
-        }),
-    );
-
-    let providers = use_docs_providers(&DOCS, docs_ctx);
-    let search_open = providers.search_open;
-
-    rsx! {
-        DocsLayout {
-            header: rsx! {
-                // Your custom navbar here — use search_open and drawer_open as needed
-                SearchButton { search_open }
-            },
-            Outlet::<Route> {}
-        }
-    }
-}
-
 #[component]
 fn DocsPage(slug: Vec<String>) -> Element {
     rsx! {
-        DocsPageContent { path: slug.join("/") }
+        DocsSite { registry: &*DOCS, path: slug.join("/"), base_path: "/docs" }
     }
 }
 ```
+
+For a custom header, use [the layout and provider hooks](docs/guides/integration.mdx).
+See [advanced setup](docs/guides/site.mdx) for versions, lazy bundles, edit links
+and custom Dioxus components.
 
 ### 5. Add the styles
 
@@ -223,20 +187,13 @@ With the `webmcp` feature (off by default), `DocsWebMcp {}` mounted below `use_d
 dioxus-docs-kit = { version = "0.11", features = ["webmcp"] }
 ```
 
-Chrome 153+ has `document.modelContext` natively (149 to 152 behind the origin trial or `chrome://flags/#enable-webmcp-testing`). Every other browser needs Google's [WebMCP polyfill](https://github.com/GoogleChromeLabs/webmcp-tools) (Apache-2.0) to run **before the wasm starts**, so it goes in `index.html`, not in a component. The polyfill is not part of the crate; copy it from this repo's `assets/webmcp-polyfill.js` and pin it as an unhashed asset so the URL is stable:
-
-```html
-<!-- index.html, in <head> -->
-<script src="/assets/webmcp-polyfill.js"></script>
-```
+If the browser lacks a native WebMCP API, load Google's [WebMCP polyfill](https://github.com/GoogleChromeLabs/webmcp-tools) (Apache-2.0) before mounting the tools. Copy `assets/webmcp-polyfill.js` from this repo and put this hook at the start of `App`.
 
 ```rust
-// main.rs: referenced from index.html, not from Rust, so keep it in the bundle.
-#[used]
-static WEBMCP_POLYFILL: Asset = asset!(
-    "/assets/webmcp-polyfill.js",
-    AssetOptions::js().with_minify(false).with_hash_suffix(false)
-);
+#[cfg(target_arch = "wasm32")]
+use_hook(|| {
+    let _ = document::eval(include_str!("../assets/webmcp-polyfill.js"));
+});
 ```
 
 The polyfill returns early when the browser has the native API. The `docs_` prefix keeps them clear of your page's own tools (WebMCP rejects a duplicate name). `scripts/browser-smoke.py` shows an agent calling them through `document.modelContext`, and the [WebMCP guide](https://dioxus-docs-kit.oxidt.com/docs/guides/webmcp) covers what each tool returns.
