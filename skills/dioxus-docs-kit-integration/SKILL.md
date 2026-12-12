@@ -17,7 +17,7 @@ description: >-
 
 # Dioxus Docs Kit Integration
 
-Integrate `dioxus-docs-kit` (v0.11) into any Dioxus 0.7 fullstack project.
+Integrate `dioxus-docs-kit` (v0.12) into any Dioxus 0.7 fullstack project.
 
 ## Pre-flight
 
@@ -37,10 +37,10 @@ Add to the consumer project's `Cargo.toml`:
 ```toml
 [dependencies]
 dioxus = { version = "0.7.10", features = ["router", "fullstack"] }
-dioxus-docs-kit = { version = "0.11", default-features = false }
+dioxus-docs-kit = { version = "0.12", default-features = false }
 
 [build-dependencies]
-oxidt-docs-kit-build = "0.11"
+oxidt-docs-kit-build = "0.12"
 ```
 
 Wire features so `web` propagates to the kit:

@@ -8,6 +8,34 @@ in [oxidt/oxidt-docs-kit](https://github.com/oxidt/oxidt-docs-kit).
 
 ## [Unreleased]
 
+## [0.12.0] — 2026-12-12
+
+### Added
+
+- `DocsSite` mounts the layout, navigation and page renderer in one route.
+  `DocsVersionSwitcher` keeps readers on the same page across releases when
+  possible. `LazyDocs` loads a trusted same-origin bundle on demand in the browser.
+- `MdxComponents` resolves named component fences to Dioxus elements.
+- Articles have heading permalinks and optional repository edit links. Code
+  groups remember the selected language across visits.
+
+### Changed
+
+- Docs, blog and skills pages borrow prebuilt content. Endpoint rendering
+  borrows the OpenAPI specification. The table of contents tracks headings
+  with an intersection observer.
+- The content pipeline and `hl-lite` now use 0.12. Set
+  `oxidt-docs-kit-build = "0.12"` in your build dependencies.
+
+### Fixed
+
+- Mobile drawers contain and restore keyboard focus. Clipboard buttons
+  report whether the browser actually copied the text.
+- The example builds without WebMCP and falls back to the bundled stylesheet
+  on a fresh checkout. The integration guide uses reactive navigation.
+
+## [0.11.0] — 2026-10-21
+
 ### Changed
 
 - **BREAKING: pipeline crates moved out.** `oxidt-docs-kit-core`, `hl-lite`

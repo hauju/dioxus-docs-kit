@@ -2,7 +2,7 @@
 members = ["crates/dioxus-docs-kit", "crates/dioxus-mdx"]
 
 [workspace.package]
-version = "0.11.0"
+version = "0.12.0"
 authors = ["Hauke Jung <hauke.jung@outlook.de>"]
 edition = "2024"
 rust-version = "1.88"
@@ -13,13 +13,13 @@ homepage = "https://github.com/hauju/dioxus-docs-kit"
 [workspace.dependencies]
 dioxus = { version = "0.7.10", default-features = false }
 dioxus-fullstack-core = "0.7.10"
-dioxus-mdx = { version = "0.11.0", path = "crates/dioxus-mdx", default-features = false }
-dioxus-docs-kit = { version = "0.11.0", path = "crates/dioxus-docs-kit", default-features = false }
-# The content pipeline lives in https://github.com/hauju/dioxus-docs-kit.
-oxidt-mdx = { version = "0.11.0", default-features = false }
-oxidt-docs-kit-core = { version = "0.11.0", default-features = false }
-oxidt-docs-kit-build = "0.11.0"
-hl-lite = "0.11.0"
+dioxus-mdx = { version = "0.12.0", path = "crates/dioxus-mdx", default-features = false }
+dioxus-docs-kit = { version = "0.12.0", path = "crates/dioxus-docs-kit", default-features = false }
+# The content pipeline lives in https://github.com/oxidt/oxidt-docs-kit.
+oxidt-mdx = { version = "0.12.0", default-features = false }
+oxidt-docs-kit-core = { version = "0.12.0", default-features = false }
+oxidt-docs-kit-build = "0.12.0"
+hl-lite = "0.12.0"
 serde = { version = "1.0", features = ["derive"] }
 schemars = "1"
 webmcp-rs = { version = "0.1", default-features = false, features = ["schema", "dioxus"] }

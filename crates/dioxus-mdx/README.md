@@ -10,7 +10,7 @@ Add to your `Cargo.toml`:
 
 ```toml
 [dependencies]
-dioxus-mdx = "0.11"
+dioxus-mdx = "0.12"
 ```
 
 Render MDX content in a component:

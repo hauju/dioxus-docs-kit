@@ -10,10 +10,10 @@ Add to your `Cargo.toml`:
 
 ```toml
 [dependencies]
-dioxus-docs-kit = "0.11"
+dioxus-docs-kit = "0.12"
 
 [build-dependencies]
-oxidt-docs-kit-build = "0.11"
+oxidt-docs-kit-build = "0.12"
 ```
 
 ### 1. Parse your content in `build.rs`

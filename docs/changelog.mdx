@@ -3,6 +3,18 @@ title: Changelog
 description: Latest updates and changes to the project.
 ---
 
+<Update label="v0.12.0" description="December 2026">
+- [DocsSite](/docs/guides/site) brings version switching, on-demand bundles, edit links and custom Dioxus components to your docs.
+- Article and endpoint pages borrow registry content. The table of contents tracks headings with an intersection observer.
+- Heading permalinks, saved code language preferences, keyboard-friendly drawers and clipboard feedback make pages easier to use.
+- Use `oxidt-docs-kit-build = "0.12"` alongside the new release.
+</Update>
+
+<Update label="v0.11.0" description="October 2026">
+- The content pipeline moved to [oxidt-docs-kit](https://github.com/oxidt/oxidt-docs-kit). Update your build helper to `oxidt-docs-kit-build`.
+- [Skills pages](/docs/guides/skills) render your project's agent instructions with search and installation commands.
+</Update>
+
 <Update label="v0.10.2" description="September 2026">
 - **Site-level agent links in `<head>`**: `DocsContext::with_llms_txt(true)` emits `<link rel="alternate" type="text/plain" href="/llms.txt">` and `DocsContext::with_help_link(url)` emits `<link rel="help">` on every docs page, also with `auto_meta: false`, so agents starting from the human docs find `llms.txt` and the reporting guide
 </Update>
